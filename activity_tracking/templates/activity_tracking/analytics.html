@@ -19,10 +19,18 @@
         </div>
     </header>
 
-    <section class="owner-dashboard__stats" aria-label="Customer activity overview">
+    <section class="owner-dashboard__stats" aria-label="Customer, order and sales overview">
         <article class="owner-dashboard__stat">
             <span class="owner-dashboard__stat-label">Total Customers</span>
             <strong>{{ total_customers }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">New Customers (30 days)</span>
+            <strong>{{ new_customers }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Returning Customers</span>
+            <strong>{{ returning_customers }}</strong>
         </article>
         <article class="owner-dashboard__stat">
             <span class="owner-dashboard__stat-label">Total Visits</span>
@@ -41,23 +49,71 @@
             <strong>{{ total_orders }}</strong>
         </article>
         <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Today's Orders</span>
+            <strong>{{ today_orders }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Pending Orders</span>
+            <strong>{{ pending_orders }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Completed Orders</span>
+            <strong>{{ completed_orders }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Cancelled Orders</span>
+            <strong>{{ cancelled_orders }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
             <span class="owner-dashboard__stat-label">Repeat Customers</span>
             <strong>{{ repeat_customers }}</strong>
         </article>
         <article class="owner-dashboard__stat owner-dashboard__stat--sales">
-            <span class="owner-dashboard__stat-label">Total Amount Spent</span>
-            <strong>₹{{ total_spent|floatformat:2 }}</strong>
+            <span class="owner-dashboard__stat-label">Today's Sales</span>
+            <strong>₹{{ today_sales|floatformat:2 }}</strong>
+        </article>
+        <article class="owner-dashboard__stat owner-dashboard__stat--sales">
+            <span class="owner-dashboard__stat-label">Sales (7 days)</span>
+            <strong>₹{{ weekly_sales|floatformat:2 }}</strong>
+        </article>
+        <article class="owner-dashboard__stat owner-dashboard__stat--sales">
+            <span class="owner-dashboard__stat-label">Sales (30 days)</span>
+            <strong>₹{{ monthly_sales|floatformat:2 }}</strong>
+        </article>
+        <article class="owner-dashboard__stat owner-dashboard__stat--sales">
+            <span class="owner-dashboard__stat-label">Total Revenue</span>
+            <strong>₹{{ total_revenue|floatformat:2 }}</strong>
             <span class="owner-dashboard__stat-note">Average order: ₹{{ average_order_value|floatformat:2 }}</span>
         </article>
         <article class="owner-dashboard__stat">
-            <span class="owner-dashboard__stat-label">Recorded Session Time</span>
-            <strong>{{ total_session_seconds }}</strong>
+            <span class="owner-dashboard__stat-label">Food Views</span>
+            <strong>{{ total_food_views }}</strong>
+        </article>
+        <article class="owner-dashboard__stat">
+            <span class="owner-dashboard__stat-label">Average Session</span>
+            <strong>{{ average_session_seconds }}</strong>
             <span class="owner-dashboard__stat-note">seconds (approximate)</span>
         </article>
     </section>
 
+    <section class="owner-dashboard__panel insights-panel">
+        <div class="owner-dashboard__panel-heading">
+            <div>
+                <h2>AI Insights — Analytics Only</h2>
+                <p>These are directly calculated database summaries; no AI model or predictions are used.</p>
+            </div>
+        </div>
+        <ul class="insights-list">
+            {% for insight in insights %}
+            <li>{{ insight }}</li>
+            {% empty %}
+            <li>There is not enough activity data to produce insights yet.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
     <section class="owner-dashboard__panel">
-        <div class="owner-dashboard__panel-heading"><div><h2>Most Viewed Foods</h2></div></div>
+        <div class="owner-dashboard__panel-heading"><div><h2>Most Viewed Foods</h2><p>All recorded food-detail views.</p></div></div>
         <div class="owner-dashboard__table-wrap">
             <table class="owner-dashboard__table">
                 <thead><tr><th scope="col">Food</th><th scope="col">Views</th></tr></thead>
@@ -72,6 +128,20 @@
     </section>
 
     <section class="owner-dashboard__panel">
+        <div class="owner-dashboard__panel-heading"><div><h2>Most Viewed Foods This Week</h2></div></div>
+        <div class="owner-dashboard__table-wrap">
+            <table class="owner-dashboard__table">
+                <thead><tr><th scope="col">Food</th><th scope="col">Views</th></tr></thead>
+                <tbody>
+                    {% if most_viewed_weekly %}
+                    <tr><td>{{ most_viewed_weekly.food__name }}</td><td>{{ most_viewed_weekly.views }}</td></tr>
+                    {% else %}<tr><td class="owner-dashboard__empty" colspan="2">No food views this week.</td></tr>{% endif %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="owner-dashboard__panel">
         <div class="owner-dashboard__panel-heading"><div><h2>Most Ordered Foods</h2></div></div>
         <div class="owner-dashboard__table-wrap">
             <table class="owner-dashboard__table">
@@ -80,6 +150,51 @@
                     {% for item in most_ordered_foods %}
                     <tr><td>{{ item.food__name }}</td><td>{{ item.quantity }}</td></tr>
                     {% empty %}<tr><td class="owner-dashboard__empty" colspan="2">No orders yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="owner-dashboard__panel">
+        <div class="owner-dashboard__panel-heading"><div><h2>Most Favorited Foods</h2></div></div>
+        <div class="owner-dashboard__table-wrap">
+            <table class="owner-dashboard__table">
+                <thead><tr><th scope="col">Food</th><th scope="col">Favorites</th></tr></thead>
+                <tbody>
+                    {% for item in most_favorited_foods %}
+                    <tr><td>{{ item.food__name }}</td><td>{{ item.favorites }}</td></tr>
+                    {% empty %}<tr><td class="owner-dashboard__empty" colspan="2">No favorites yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="owner-dashboard__panel">
+        <div class="owner-dashboard__panel-heading"><div><h2>Highest Rated Foods</h2><p>Approved customer ratings only.</p></div></div>
+        <div class="owner-dashboard__table-wrap">
+            <table class="owner-dashboard__table">
+                <thead><tr><th scope="col">Food</th><th scope="col">Average Rating</th><th scope="col">Reviews</th></tr></thead>
+                <tbody>
+                    {% for item in highest_rated_foods %}
+                    <tr><td>{{ item.name }}</td><td>{{ item.average_rating|floatformat:1 }}/5</td><td>{{ item.review_count }}</td></tr>
+                    {% empty %}<tr><td class="owner-dashboard__empty" colspan="3">No approved food ratings yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="owner-dashboard__panel">
+        <div class="owner-dashboard__panel-heading"><div><h2>Least Popular Foods</h2><p>Lowest order quantity, then fewest views.</p></div></div>
+        <div class="owner-dashboard__table-wrap">
+            <table class="owner-dashboard__table">
+                <thead><tr><th scope="col">Food</th><th scope="col">Units Ordered</th><th scope="col">Views</th></tr></thead>
+                <tbody>
+                    {% for item in least_popular_foods %}
+                    <tr><td>{{ item.name }}</td><td>{{ item.ordered_quantity }}</td><td>{{ item.view_count }}</td></tr>
+                    {% empty %}<tr><td class="owner-dashboard__empty" colspan="3">No food records yet.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -162,7 +277,7 @@
     </section>
 
     <section class="owner-dashboard__panel">
-        <div class="owner-dashboard__panel-heading"><div><h2>Customers Without Recent Orders</h2><p>No orders in the last 30 days.</p></div></div>
+        <div class="owner-dashboard__panel-heading"><div><h2>Customers Without Recent Orders ({{ inactive_customer_count }})</h2><p>No orders in the last 30 days.</p></div></div>
         <div class="owner-dashboard__table-wrap">
             <table class="owner-dashboard__table">
                 <thead><tr><th scope="col">Customer</th></tr></thead>

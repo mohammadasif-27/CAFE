@@ -3,15 +3,18 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import F, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from activity_tracking.models import CustomerActivity
 from activity_tracking.services import record_activity
 from menu.models import Food
 from .forms import DeliveryForm
-from .models import CartItem, Order, OrderItem
+from .models import MAX_CART_QUANTITY, CartItem, Order, OrderItem
 from .services import add_food_to_cart
 
 DELIVERY_FEE = Decimal('40.00')
@@ -47,7 +50,16 @@ def add_to_cart(request, food_id):
 
     add_food_to_cart(request.user, food, request=request)
 
-    messages.success(request, f"Added {food.name} to your cart.")
+    message = f"Added {food.name} to your cart."
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        quantity = request.user.cart_items.aggregate(quantity=Sum('quantity'))['quantity'] or 0
+        return JsonResponse({
+            'success': True,
+            'message': message,
+            'cart_quantity': quantity,
+        })
+
+    messages.success(request, message)
     return redirect(_safe_referer(request))
 
 
@@ -89,13 +101,21 @@ def update_cart_item(request, item_id):
     action = request.POST.get('action')
 
     if action == 'increment':
-        cart_item.quantity += 1
-        cart_item.save()
-        messages.success(request, f"Increased quantity for {cart_item.food.name}.")
+        updated = CartItem.objects.filter(
+            pk=cart_item.pk,
+            quantity__lt=MAX_CART_QUANTITY,
+        ).update(quantity=F('quantity') + 1, updated_at=timezone.now())
+        if updated:
+            cart_item.refresh_from_db()
+            messages.success(request, f"Increased quantity for {cart_item.food.name}.")
+        else:
+            messages.error(request, f"You can add up to {MAX_CART_QUANTITY} of each food item.")
     elif action == 'decrement':
         if cart_item.quantity > 1:
-            cart_item.quantity -= 1
-            cart_item.save()
+            CartItem.objects.filter(
+                pk=cart_item.pk,
+                quantity__gt=1,
+            ).update(quantity=F('quantity') - 1, updated_at=timezone.now())
             messages.success(request, f"Decreased quantity for {cart_item.food.name}.")
         else:
             with transaction.atomic():
@@ -117,6 +137,8 @@ def update_cart_item(request, item_id):
                 food=cart_item.food,
             )
         messages.success(request, f"Removed {cart_item.food.name} from your cart.")
+    else:
+        messages.error(request, "Choose a valid cart action.")
 
     return redirect('orders:cart')
 
@@ -216,5 +238,5 @@ def order_success(request, order_number):
 
 @login_required(login_url='accounts:login')
 def my_orders(request):
-    orders = Order.objects.filter(user=request.user)
+    orders = Order.objects.filter(user=request.user).prefetch_related('items__food')
     return render(request, 'orders/my_orders.html', {'orders': orders})

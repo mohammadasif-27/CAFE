@@ -19,6 +19,9 @@
 
         <h3 class="menu-card__title"><a href="{% url 'menu:food_detail' food.id %}">{{ food.name }}</a></h3>
 
+        <p class="menu-card__rating" aria-label="{% if food.average_rating %}Rated {{ food.average_rating|floatformat:1 }} out of 5{% else %}Not rated yet{% endif %}">
+          {% if food.average_rating %}★ {{ food.average_rating|floatformat:1 }} ({{ food.rating_count }}){% else %}☆ Not rated yet{% endif %}
+        </p>
         <p class="menu-card__text">{{ food.description }}</p>
       </div>
 
@@ -31,9 +34,20 @@
           <span>{{ food.category }}</span>
 
           <div class="menu-card__actions">
+            {% if is_customer %}
+              <form method="post" action="{% url 'menu:toggle_favorite' food.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn favorite-button{% if food.id in favorite_food_ids %} is-favorite{% endif %}" type="submit" aria-label="{% if food.id in favorite_food_ids %}Remove {{ food.name }} from favorites{% else %}Add {{ food.name }} to favorites{% endif %}">
+                  {% if food.id in favorite_food_ids %}♥{% else %}♡{% endif %}
+                </button>
+              </form>
+            {% elif not user.is_authenticated %}
+              <a class="btn favorite-button" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" aria-label="Log in to favorite {{ food.name }}">♡</a>
+            {% endif %}
 
             <!-- Add to Cart -->
-            <form method="post" action="{% url 'orders:add_to_cart' food.id %}">
+            <form method="post" action="{% url 'orders:add_to_cart' food.id %}" data-cart-add>
               {% csrf_token %}
               <button class="btn add-to-cart" type="submit">
                 Add to Cart
@@ -66,7 +80,11 @@
 {% else %}
 
 <div class="menu-empty">
-    <p>No menu items are available right now. Please check back later.</p>
+    {% if search_query %}
+      <p>No food found for “{{ search_query }}”. Try another name.</p>
+    {% else %}
+      <p>No menu items are available right now. Please check back later.</p>
+    {% endif %}
 </div>
 
 {% endif %}

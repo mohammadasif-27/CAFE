@@ -14,14 +14,17 @@
         <h2>Popular items</h2>
         <p>Browse fan-favorite drinks and meals carefully selected for a modern cafe experience.</p>
     </div>
+    <form class="menu-search" method="get" action="{% url 'home' %}#menu" role="search">
+        <label class="sr-only" for="food-search">Search menu</label>
+        <input id="food-search" name="q" type="search" value="{{ search_query }}" placeholder="Search foods by name" maxlength="100">
+        <button class="btn btn-primary" type="submit">Search</button>
+        {% if search_query %}<a class="btn btn-secondary" href="{% url 'home' %}#menu">Clear</a>{% endif %}
+    </form>
     <div class="menu-filters" role="tablist" aria-label="Menu categories">
         <button class="filter-button filter-button--active" type="button" data-filter="all">All</button>
-        <button class="filter-button" type="button" data-filter="coffee">Coffee</button>
-        <button class="filter-button" type="button" data-filter="breakfast">Breakfast</button>
-        <button class="filter-button" type="button" data-filter="burger">Burgers</button>
-        <button class="filter-button" type="button" data-filter="pizza">Pizza</button>
-        <button class="filter-button" type="button" data-filter="dessert">Desserts</button>
-        <button class="filter-button" type="button" data-filter="drink">Drinks</button>
+        {% for category in categories %}
+        <button class="filter-button" type="button" data-filter="{{ category|lower }}">{{ category }}</button>
+        {% endfor %}
     </div>
     <div class="menu-grid">
         <!-- menu cards (same as before) -->
@@ -29,6 +32,38 @@
         {% include 'menu_cards_partial.html' %}
     </div>
 </section>
+{% if recommendations %}
+<section class="section recommendations-section" aria-labelledby="recommendations-heading">
+    <div class="section-heading">
+        <p class="section-small">Based on your activity</p>
+        <h2 id="recommendations-heading">Recommended for you</h2>
+        <p>These suggestions use your viewed, saved, or ordered foods and current menu availability.</p>
+    </div>
+    <div class="recommendations-grid">
+        {% for recommendation in recommendations %}
+        <article class="recommendation-card">
+            <a class="recommendation-card__image" href="{% url 'menu:food_detail' recommendation.food.id %}">
+                {% if recommendation.food.image %}
+                <img src="{{ recommendation.food.image.url }}" alt="{{ recommendation.food.name }}" loading="lazy" onerror="this.onerror=null;this.src='{% static 'images/default-food.jpg' %}';">
+                {% else %}
+                <img src="{% static 'images/default-food.jpg' %}" alt="{{ recommendation.food.name }}" loading="lazy">
+                {% endif %}
+            </a>
+            <div class="recommendation-card__body">
+                <p class="section-small">{{ recommendation.food.category }}</p>
+                <h3><a href="{% url 'menu:food_detail' recommendation.food.id %}">{{ recommendation.food.name }}</a></h3>
+                <p>{{ recommendation.reason }}</p>
+                <strong>₹{{ recommendation.food.price }}</strong>
+                <form method="post" action="{% url 'orders:add_to_cart' recommendation.food.id %}" data-cart-add>
+                    {% csrf_token %}
+                    <button class="btn add-to-cart" data-food-name="{{ recommendation.food.name }}" type="submit">Add to Cart</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 <section class="section why-section animate-on-scroll">
     <div class="section-heading">
         <p class="section-small">WHY CHOOSE CAFEHUB?</p>

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}My Favorites — CafeHub{% endblock %}
+
+{% block content %}
+<section class="section favorites-section">
+  <div class="section-heading">
+    <p class="section-small">Your saved menu</p>
+    <h1>My Favorites</h1>
+    <p>Foods you’ve saved for later.</p>
+  </div>
+  {% if foods %}
+    <div class="menu-grid">
+      {% include 'menu_cards_partial.html' %}
+    </div>
+  {% else %}
+    <div class="menu-empty">
+      <p>You haven’t saved any favorites yet.</p>
+      <a class="btn btn-primary" href="{% url 'home' %}#menu">Browse the menu</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

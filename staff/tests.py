@@ -238,6 +238,118 @@ class StaffAccessTests(TestCase):
         self.assertRedirects(response, reverse("dashboard"))
         self.assertEqual(order.status, Order.STATUS_COMPLETED)
 
+    def test_owner_can_update_order_status_through_valid_workflow(self):
+        order = Order.objects.create(
+            user=self.customer,
+            order_number="CAF-STATUS-WORKFLOW",
+            customer_name="Cafe Customer",
+            phone="1234567890",
+            address="1 Main Street",
+            city="Sandur",
+            pincode="583119",
+            subtotal=Decimal("10.00"),
+            delivery_fee=Decimal("40.00"),
+            total=Decimal("50.00"),
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse("update_order_status", args=[order.pk]),
+            {"status": Order.STATUS_CONFIRMED},
+        )
+
+        order.refresh_from_db()
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(order.status, Order.STATUS_CONFIRMED)
+
+    def test_owner_cannot_skip_order_statuses(self):
+        order = Order.objects.create(
+            user=self.customer,
+            order_number="CAF-STATUS-SKIP",
+            customer_name="Cafe Customer",
+            phone="1234567890",
+            address="1 Main Street",
+            city="Sandur",
+            pincode="583119",
+            subtotal=Decimal("10.00"),
+            delivery_fee=Decimal("40.00"),
+            total=Decimal("50.00"),
+        )
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse("update_order_status", args=[order.pk]),
+            {"status": Order.STATUS_READY},
+        )
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_PENDING)
+
+    def test_customer_cannot_update_order_status(self):
+        order = Order.objects.create(
+            user=self.customer,
+            order_number="CAF-STATUS-FORBIDDEN",
+            customer_name="Cafe Customer",
+            phone="1234567890",
+            address="1 Main Street",
+            city="Sandur",
+            pincode="583119",
+            subtotal=Decimal("10.00"),
+            delivery_fee=Decimal("40.00"),
+            total=Decimal("50.00"),
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.post(
+            reverse("update_order_status", args=[order.pk]),
+            {"status": Order.STATUS_CONFIRMED},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_PENDING)
+
+    def test_owner_can_approve_only_order_linked_food_review(self):
+        from core.models import Review
+        from orders.models import OrderItem
+
+        order = Order.objects.create(
+            user=self.customer,
+            order_number="CAF-REVIEW-MODERATION",
+            customer_name="Cafe Customer",
+            phone="1234567890",
+            address="1 Main Street",
+            city="Sandur",
+            pincode="583119",
+            subtotal=Decimal("10.00"),
+            delivery_fee=Decimal("40.00"),
+            total=Decimal("50.00"),
+        )
+        OrderItem.objects.create(
+            order=order,
+            food=self.food,
+            quantity=1,
+            price=self.food.price,
+            subtotal=self.food.price,
+        )
+        review = Review.objects.create(
+            user=self.customer,
+            food=self.food,
+            order=order,
+            rating=5,
+            message="Great food.",
+            is_approved=False,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse("moderate_review", args=[review.pk]),
+            {"action": "approve"},
+        )
+
+        review.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(review.is_approved)
     def test_completed_sales_add_each_completed_order(self):
         order_data = {
             "user": self.customer,

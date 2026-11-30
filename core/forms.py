@@ -14,3 +14,8 @@ class ContactForm(forms.Form):
 class ReviewForm(forms.Form):
     rating = forms.ChoiceField(choices=[(value, str(value)) for value in range(1, 6)])
     message = forms.CharField(max_length=2000, strip=True)
+
+
+class FoodReviewForm(forms.Form):
+    rating = forms.IntegerField(min_value=1, max_value=5)
+    message = forms.CharField(max_length=2000, strip=True)

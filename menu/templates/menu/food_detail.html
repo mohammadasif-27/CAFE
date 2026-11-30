@@ -4,62 +4,102 @@
 {% block title %}{{ food.name }} — CafeHub{% endblock %}
 
 {% block content %}
-
-\<section class="section">
-
-&#x20; \<div class="section-heading">
-&#x20;   \<p class="section-small">{{ food.category }}\</p>
-&#x20;   \<h1>{{ food.name }}\</h1>
-&#x20;   \<p>{{ food.description }}\</p>
-&#x20; \</div>
-
-&#x20; \<div class="menu-card" style="max-width:640px;margin:0 auto;">
-
-```
-<div class="menu-card__image">
-  {% if food.image %}
-    <img
-      src="{{ food.image.url }}"
-      alt="{{ food.name }}"
-      onerror="this.onerror=null; this.src='{% static "images/default-food.jpg" %}';"
-    >
-  {% else %}
-    <img
-      src="{% static 'images/default-food.jpg' %}"
-      alt="{{ food.name }}"
-    >
-  {% endif %}
-</div>
-
-<div class="menu-card__footer">
-
-  <span class="menu-card__price">
-    ₹{{ food.price }}
-  </span>
-
-  <div class="menu-card__actions">
-
-    <form method="post" action="{% url 'orders:add_to_cart' food.id %}">
-      {% csrf_token %}
-      <button class="btn add-to-cart" type="submit">
-        Add to Cart
-      </button>
-    </form>
-
-    <form method="post" action="{% url 'orders:order_now' food.id %}">
-      {% csrf_token %}
-      <button class="btn btn-secondary" type="submit">
-        Order Now
-      </button>
-    </form>
-
+<section class="section food-detail-section">
+  <div class="section-heading">
+    <p class="section-small">{{ food.category }}</p>
+    <h1>{{ food.name }}</h1>
+    <p>{{ food.description }}</p>
+    <p class="menu-card__rating">
+      {% if food.average_rating %}
+        ★ {{ food.average_rating|floatformat:1 }} out of 5 ({{ food.rating_count }} reviews)
+      {% else %}
+        ☆ Not rated yet
+      {% endif %}
+    </p>
   </div>
-</div>
-```
 
-&#x20; \</div>
+  <article class="menu-card food-detail-card">
+    <div class="menu-card__image">
+      {% if food.image %}
+        <img src="{{ food.image.url }}" alt="{{ food.name }}" onerror="this.onerror=null;this.src='{% static 'images/default-food.jpg' %}';">
+      {% else %}
+        <img src="{% static 'images/default-food.jpg' %}" alt="{{ food.name }}">
+      {% endif %}
+    </div>
+    <div class="menu-card__body">
+      <p class="menu-card__text">{{ food.description }}</p>
+      <div class="menu-card__actions">
+        <form method="post" action="{% url 'orders:add_to_cart' food.id %}" data-cart-add>
+          {% csrf_token %}
+          <button class="btn add-to-cart" type="submit">Add to Cart</button>
+        </form>
+        <form method="post" action="{% url 'orders:order_now' food.id %}">
+          {% csrf_token %}
+          <button class="btn btn-secondary" type="submit">Order Now</button>
+        </form>
+        {% if is_customer %}
+          <form method="post" action="{% url 'menu:toggle_favorite' food.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn favorite-button{% if is_favorite %} is-favorite{% endif %}" type="submit" aria-label="{% if is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
+              {% if is_favorite %}♥{% else %}♡{% endif %}
+            </button>
+          </form>
+        {% elif not user.is_authenticated %}
+          <a class="btn favorite-button" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" aria-label="Log in to favorite this food">♡</a>
+        {% endif %}
+      </div>
+      <p class="menu-card__price">₹{{ food.price }}</p>
+    </div>
+  </article>
 
-&#x20; \<p style="text-align\:center;margin-top:24px;">     \<a class="btn btn-secondary" href="{% url 'home' %}#menu">       Back to Menu     \</a>   \</p>
+  <section class="food-reviews">
+    <div class="section-heading">
+      <p class="section-small">Customer feedback</p>
+      <h2>Recent food reviews</h2>
+    </div>
+    {% for review in reviews %}
+      <article class="review-card">
+        <h3>{{ review.user.first_name|default:review.user.username }}</h3>
+        <p aria-label="{{ review.rating }} out of 5 stars">{% for star in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</p>
+        <p>{{ review.message }}</p>
+        <time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|date:'M j, Y' }}</time>
+      </article>
+    {% empty %}
+      <p class="menu-empty">No approved reviews yet. Be the first to share feedback after ordering.</p>
+    {% endfor %}
 
-\</section>
+    {% if is_customer %}
+      {% if eligible_orders %}
+        <form class="food-review-form" method="post" action="{% url 'menu:add_food_review' food.id %}">
+          {% csrf_token %}
+          <label for="review-order">Review an order containing {{ food.name }}</label>
+          <select id="review-order" name="order_id" required>
+            {% for order in eligible_orders %}
+              <option value="{{ order.id }}">{{ order.order_number }} — {{ order.created_at|date:'M j, Y' }}</option>
+            {% endfor %}
+          </select>
+          <label for="review-rating">Rating</label>
+          <select id="review-rating" name="rating" required>
+            <option value="">Choose 1–5 stars</option>
+            <option value="5">★★★★★ — Excellent</option>
+            <option value="4">★★★★ — Very good</option>
+            <option value="3">★★★ — Good</option>
+            <option value="2">★★ — Fair</option>
+            <option value="1">★ — Poor</option>
+          </select>
+          <label for="review-message">Your review</label>
+          <textarea id="review-message" name="message" maxlength="2000" rows="4" required></textarea>
+          <button class="btn btn-primary" type="submit">Submit review</button>
+        </form>
+      {% else %}
+        <p>You can review this food after ordering it. Each order can be reviewed once.</p>
+      {% endif %}
+    {% elif not user.is_authenticated %}
+      <p><a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Log in</a> to review food you have ordered.</p>
+    {% endif %}
+  </section>
+
+  <p class="food-detail-back"><a class="btn btn-secondary" href="{% url 'home' %}#menu">Back to Menu</a></p>
+</section>
 {% endblock %}

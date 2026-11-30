@@ -149,6 +149,29 @@ body {
     scroll-margin-top: 1.5rem;
 }
 
+.insights-list {
+    display: grid;
+    gap: .75rem;
+    margin: 0;
+    padding: 1.2rem 1.5rem 1.2rem 2.5rem;
+    color: #3e3a34;
+}
+
+.insights-list li::marker {
+    color: #9a5c35;
+}
+
+.owner-dashboard__table select {
+    min-height: 38px;
+    max-width: 180px;
+    margin-right: .4rem;
+    padding: .4rem .55rem;
+    border: 1px solid #d9d4ca;
+    border-radius: 7px;
+    background: #fff;
+    color: #39352f;
+}
+
 .owner-dashboard__panel-heading {
     padding: 1.2rem 1.4rem;
     border-bottom: 1px solid #eeeae3;

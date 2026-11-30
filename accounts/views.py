@@ -7,6 +7,8 @@ from django.contrib.auth.models import User
 from django.http import HttpResponseNotAllowed
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from activity_tracking.models import CustomerActivity
+from activity_tracking.services import record_activity
 from .forms import RegisterForm, ProfileUpdateForm
 from .models import Profile
 
@@ -122,6 +124,11 @@ def logout_view(request):
     if request.method != 'POST':
         return HttpResponseNotAllowed(['POST'])
 
+    record_activity(
+        request,
+        CustomerActivity.LOGOUT,
+        page='Logout',
+    )
     logout(request)
     messages.success(request, "You have been logged out.")
     return redirect('home')

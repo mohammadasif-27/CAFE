@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.test import override_settings
 from django.urls import reverse
 
+from activity_tracking.models import CustomerActivity
 from accounts.models import Profile
 from menu.models import Food
 from orders.models import CartItem, Order
@@ -105,7 +106,11 @@ class AccountLoginTests(TestCase):
             "/staff/",
             fetch_redirect_response=False,
         )
-        self.assertEqual(self.client.get(reverse("home")).status_code, 200)
+        self.assertRedirects(
+            self.client.get(reverse("home")),
+            "/staff/",
+            fetch_redirect_response=False,
+        )
 
     def test_pending_cart_add_is_completed_after_login(self):
         food = Food.objects.create(name="Latte", category="Coffee", price="5.00")
@@ -169,3 +174,7 @@ class AccountLoginTests(TestCase):
         response = self.client.post(reverse("accounts:logout"))
 
         self.assertRedirects(response, "/")
+        self.assertTrue(CustomerActivity.objects.filter(
+            user=self.user,
+            activity_type=CustomerActivity.LOGOUT,
+        ).exists())

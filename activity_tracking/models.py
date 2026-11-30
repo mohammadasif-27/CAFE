@@ -37,6 +37,10 @@ class CustomerActivity(models.Model):
     CART_ADD = 'cart_add'
     CART_REMOVE = 'cart_remove'
     ORDER_PLACED = 'order_placed'
+    LOGOUT = 'logout'
+    FAVORITE_ADDED = 'favorite_added'
+    FAVORITE_REMOVED = 'favorite_removed'
+    REVIEW_SUBMITTED = 'review_submitted'
     CONTACT = 'contact'
 
     ACTIVITY_TYPES = [
@@ -47,6 +51,10 @@ class CustomerActivity(models.Model):
         (CART_ADD, 'Cart add'),
         (CART_REMOVE, 'Cart remove'),
         (ORDER_PLACED, 'Order placed'),
+        (LOGOUT, 'Logout'),
+        (FAVORITE_ADDED, 'Favorite added'),
+        (FAVORITE_REMOVED, 'Favorite removed'),
+        (REVIEW_SUBMITTED, 'Review submitted'),
         (CONTACT, 'Contact'),
     ]
 

@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -8,9 +9,15 @@ from django.utils import timezone
 
 from accounts.models import Profile
 from menu.models import Food
-from orders.models import CartItem, Order
+from orders.models import CartItem, Order, OrderItem
 
 from .models import CustomerActivity, CustomerVisit
+from .metrics import (
+    get_customer_metrics,
+    get_food_popularity,
+    get_historical_repeat_order_probability,
+)
+from .recommendations import get_recommendations_for_user
 
 
 class CustomerActivityTests(TestCase):
@@ -226,6 +233,20 @@ class CustomerActivityTests(TestCase):
             subtotal=Decimal('10.00'),
             delivery_fee=Decimal('40.00'),
             total=Decimal('50.00'),
+            status=Order.STATUS_COMPLETED,
+        )
+        Order.objects.create(
+            user=self.user,
+            order_number='CAF-ANALYTICS-CANCELLED',
+            customer_name='Cafe Customer',
+            phone='1234567890',
+            address='1 Main Street',
+            city='Sandur',
+            pincode='583119',
+            subtotal=Decimal('100.00'),
+            delivery_fee=Decimal('40.00'),
+            total=Decimal('140.00'),
+            status=Order.STATUS_CANCELLED,
         )
         self.client.force_login(owner)
 
@@ -237,5 +258,147 @@ class CustomerActivityTests(TestCase):
         self.assertEqual(response.context['customer_visit_stats'][0]['visit_count'], 1)
         self.assertEqual(response.context['customer_order_stats'][0]['order_count'], 1)
         self.assertEqual(response.context['customer_order_stats'][0]['total_spent'], order.total)
+        self.assertEqual(response.context['total_revenue'], order.total)
+        self.assertEqual(response.context['cancelled_orders'], 1)
+        self.assertEqual(response.context['repeat_customers'], 0)
+        self.assertEqual(response.context['total_food_views'], 1)
         self.assertContains(response, 'Customer Analytics')
         self.assertContains(response, 'Activity Latte')
+
+    def test_recommendations_use_co_orders_and_exclude_unavailable_foods(self):
+        related_food = Food.objects.create(
+            name='Honey Cookie',
+            category='Coffee',
+            price=Decimal('3.00'),
+        )
+        unavailable_food = Food.objects.create(
+            name='Unavailable Cookie',
+            category='Coffee',
+            price=Decimal('2.00'),
+            available=False,
+        )
+        customer_order = Order.objects.create(
+            user=self.user,
+            order_number='CAF-RECOMMEND-CUSTOMER',
+            customer_name='Activity Customer',
+            phone='1234567890',
+            address='1 Main Street',
+            city='Sandur',
+            pincode='583119',
+            subtotal=Decimal('5.00'),
+            delivery_fee=Decimal('40.00'),
+            total=Decimal('45.00'),
+        )
+        OrderItem.objects.create(
+            order=customer_order,
+            food=self.food,
+            quantity=1,
+            price=self.food.price,
+            subtotal=self.food.price,
+        )
+        another_user = get_user_model().objects.create_user(
+            username='recommendation-customer',
+            password='test-password',
+        )
+        related_order = Order.objects.create(
+            user=another_user,
+            order_number='CAF-RECOMMEND-RELATED',
+            customer_name='Another Customer',
+            phone='1234567890',
+            address='2 Main Street',
+            city='Sandur',
+            pincode='583119',
+            subtotal=Decimal('10.00'),
+            delivery_fee=Decimal('40.00'),
+            total=Decimal('50.00'),
+        )
+        for food in (self.food, related_food, unavailable_food):
+            OrderItem.objects.create(
+                order=related_order,
+                food=food,
+                quantity=1,
+                price=food.price,
+                subtotal=food.price,
+            )
+
+        recommendations = get_recommendations_for_user(self.user)
+        recommended_names = [item['food'].name for item in recommendations]
+
+        self.assertIn('Honey Cookie', recommended_names)
+        self.assertNotIn('Unavailable Cookie', recommended_names)
+        self.assertIn('Commonly ordered alongside', recommendations[0]['reason'])
+
+    def test_recommendations_are_empty_without_customer_activity(self):
+        self.assertEqual(get_recommendations_for_user(self.user), [])
+
+    def test_customer_metrics_calculate_orders_spending_visits_and_inactivity(self):
+        order = Order.objects.create(
+            user=self.user,
+            order_number='CAF-METRICS-COMPLETED',
+            customer_name='Activity Customer',
+            phone='1234567890',
+            address='1 Main Street',
+            city='Sandur',
+            pincode='583119',
+            subtotal=Decimal('10.00'),
+            delivery_fee=Decimal('40.00'),
+            total=Decimal('50.00'),
+            status=Order.STATUS_COMPLETED,
+        )
+        OrderItem.objects.create(
+            order=order,
+            food=self.food,
+            quantity=2,
+            price=self.food.price,
+            subtotal=Decimal('10.00'),
+        )
+        visit = CustomerVisit.objects.create(
+            visitor_id=uuid4(),
+            visit_id=uuid4(),
+            user=self.user,
+            last_activity_at=timezone.now(),
+            duration_seconds=60,
+        )
+
+        metrics = get_customer_metrics(self.user)
+
+        self.assertEqual(metrics['order_count'], 1)
+        self.assertEqual(metrics['lifetime_value'], Decimal('50.00'))
+        self.assertEqual(metrics['favorite_food']['food__name'], self.food.name)
+        self.assertEqual(metrics['visit_count'], 1)
+        self.assertEqual(metrics['total_session_seconds'], 60)
+        self.assertFalse(metrics['is_inactive_30_days'])
+        self.assertIsNotNone(visit.pk)
+
+    def test_historical_repeat_rate_and_food_popularity_are_data_backed(self):
+        order = Order.objects.create(
+            user=self.user,
+            order_number='CAF-METRICS-REPEAT-1',
+            customer_name='Activity Customer',
+            phone='1234567890',
+            address='1 Main Street',
+            city='Sandur',
+            pincode='583119',
+            subtotal=Decimal('5.00'),
+            delivery_fee=Decimal('40.00'),
+            total=Decimal('45.00'),
+            status=Order.STATUS_COMPLETED,
+        )
+        CustomerActivity.objects.create(
+            user=self.user,
+            activity_type=CustomerActivity.FOOD_VIEW,
+            food=self.food,
+            page='Food Details',
+        )
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse('menu:toggle_favorite', args=[self.food.pk]),
+        )
+
+        popularity = get_food_popularity(self.food)
+
+        self.assertEqual(get_historical_repeat_order_probability(), Decimal('0.00'))
+        self.assertEqual(popularity['view_count'], 1)
+        self.assertEqual(popularity['favorite_count'], 1)
+        self.assertEqual(popularity['ordered_quantity'], 0)
+        self.assertEqual(order.status, Order.STATUS_COMPLETED)

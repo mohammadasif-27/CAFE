@@ -1,5 +1,9 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
+
+
+MAX_CART_QUANTITY = 99
 
 
 class CartItem(models.Model):
@@ -20,6 +24,12 @@ class CartItem(models.Model):
     class Meta:
         unique_together = ('user', 'food')
         ordering = ['-updated_at']
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gte=1) & Q(quantity__lte=MAX_CART_QUANTITY),
+                name='cart_quantity_between_1_and_99',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.food.name} x {self.quantity} ({self.user.username})"
@@ -31,11 +41,27 @@ class CartItem(models.Model):
 
 class Order(models.Model):
     STATUS_PENDING = 'pending'
+    STATUS_CONFIRMED = 'confirmed'
+    STATUS_PREPARING = 'preparing'
+    STATUS_READY = 'ready'
     STATUS_COMPLETED = 'completed'
+    STATUS_CANCELLED = 'cancelled'
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
+        (STATUS_CONFIRMED, 'Confirmed'),
+        (STATUS_PREPARING, 'Preparing'),
+        (STATUS_READY, 'Ready'),
         (STATUS_COMPLETED, 'Completed'),
+        (STATUS_CANCELLED, 'Cancelled'),
     ]
+    STATUS_TRANSITIONS = {
+        STATUS_PENDING: (STATUS_CONFIRMED, STATUS_CANCELLED),
+        STATUS_CONFIRMED: (STATUS_PREPARING, STATUS_CANCELLED),
+        STATUS_PREPARING: (STATUS_READY, STATUS_CANCELLED),
+        STATUS_READY: (STATUS_COMPLETED, STATUS_CANCELLED),
+        STATUS_COMPLETED: (),
+        STATUS_CANCELLED: (),
+    }
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

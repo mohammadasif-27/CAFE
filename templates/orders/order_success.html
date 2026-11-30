@@ -13,7 +13,7 @@
 
     <div class="order-success-card">
       <p>Order total: <strong>₹{{ order.total }}</strong></p>
-      <p>Status: <strong>{{ order.get_status_display }}</strong></p>
+      <p>Status: <strong class="order-status order-status--{{ order.status }}">{{ order.get_status_display }}</strong></p>
       <div class="order-success-items">
         {% for item in order.items.all %}
           <div class="order-success-item">

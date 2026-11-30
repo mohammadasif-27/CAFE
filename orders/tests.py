@@ -1,9 +1,12 @@
+from decimal import Decimal
+
 from django.test import TestCase
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.db import IntegrityError, transaction
 
 from menu.models import Food
-from orders.models import CartItem, Order
+from orders.models import MAX_CART_QUANTITY, CartItem, Order, OrderItem
 
 
 class CheckoutWorkflowTests(TestCase):
@@ -60,6 +63,21 @@ class CheckoutWorkflowTests(TestCase):
 
         self.assertContains(response, "/media/foods/latte.jpg")
 
+    def test_ajax_add_to_cart_returns_quantity_without_redirecting(self):
+        response = self.client.post(
+            reverse("orders:add_to_cart", args=[self.food.pk]),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "success": True,
+            "message": "Added Latte to your cart.",
+            "cart_quantity": 3,
+        })
+        self.assertEqual(CartItem.objects.get(user=self.user, food=self.food).quantity, 3)
+
     def test_external_referer_is_not_used_for_redirect(self):
         response = self.client.get(
             reverse("orders:add_to_cart", args=[self.food.pk]),
@@ -67,3 +85,50 @@ class CheckoutWorkflowTests(TestCase):
         )
 
         self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_cart_increment_cannot_exceed_quantity_limit(self):
+        CartItem.objects.filter(user=self.user, food=self.food).update(
+            quantity=MAX_CART_QUANTITY,
+        )
+
+        response = self.client.post(
+            reverse("orders:update_cart_item", args=[CartItem.objects.get(user=self.user).pk]),
+            {"action": "increment"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CartItem.objects.get(user=self.user).quantity, MAX_CART_QUANTITY)
+
+    def test_cart_rejects_zero_and_over_limit_quantities_in_database(self):
+        cart_item = CartItem.objects.get(user=self.user)
+        for quantity in (0, MAX_CART_QUANTITY + 1):
+            with self.subTest(quantity=quantity):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    CartItem.objects.filter(pk=cart_item.pk).update(quantity=quantity)
+
+    def test_order_history_includes_items_and_customer_order_status(self):
+        order = Order.objects.create(
+            user=self.user,
+            order_number="CAF-HISTORY-ORDER",
+            customer_name="Customer",
+            phone="1234567890",
+            address="1 Main Street",
+            city="Sandur",
+            pincode="583119",
+            subtotal=Decimal("240.00"),
+            delivery_fee=Decimal("40.00"),
+            total=Decimal("280.00"),
+        )
+        OrderItem.objects.create(
+            order=order,
+            food=self.food,
+            quantity=2,
+            price=self.food.price,
+            subtotal=Decimal("240.00"),
+        )
+
+        response = self.client.get(reverse("orders:my_orders"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Latte")
+        self.assertContains(response, "Pending")

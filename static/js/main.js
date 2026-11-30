@@ -1,11 +1,11 @@
 document.addEventListener('DOMContentLoaded', () => {
   const navToggle = document.querySelector('[data-nav-toggle]');
-  const mobileNav = document.querySelector('[data-mobile-nav]');
-  const mobileNavLinks = document.querySelectorAll('[data-mobile-nav] a');
+  const mobileNav = document.querySelector('[data-mobile-nav], .nav-menu.desktop-nav');
+  const mobileNavLinks = mobileNav ? mobileNav.querySelectorAll('a') : [];
   const navLinks = document.querySelectorAll('.nav-link');
   const filterButtons = document.querySelectorAll('[data-filter]');
   const menuCards = document.querySelectorAll('.menu-card');
-  const cartButtons = document.querySelectorAll('.add-to-cart');
+  const cartForms = document.querySelectorAll('form[data-cart-add]');
   const sections = document.querySelectorAll('section[id]');
   const lightbox = document.querySelector('[data-lightbox]');
   const lightboxImage = document.querySelector('[data-lightbox-image]');
@@ -16,11 +16,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (navToggle && mobileNav) {
     const closeMobileNav = () => {
       mobileNav.classList.remove('mobile-nav--open');
+      mobileNav.classList.remove('is-open');
       navToggle.setAttribute('aria-expanded', 'false');
     };
 
     const openMobileNav = () => {
       mobileNav.classList.add('mobile-nav--open');
+      mobileNav.classList.add('is-open');
       navToggle.setAttribute('aria-expanded', 'true');
     };
 
@@ -52,26 +54,68 @@ document.addEventListener('DOMContentLoaded', () => {
       button.classList.add('filter-button--active');
       menuCards.forEach((card) => {
         const category = card.dataset.category.trim().toLowerCase().replace(/s$/, '');
-        const matches = filter === 'all' || category === filter;
+        const normalizedFilter = filter.trim().toLowerCase().replace(/s$/, '');
+        const matches = filter === 'all' || category === normalizedFilter;
         card.style.display = matches ? 'grid' : 'none';
       });
     });
   });
 
-  cartButtons.forEach((button) => {
-    button.addEventListener('click', () => {
+  const showToast = (message) => {
+    const toast = document.createElement('div');
+    toast.className = 'toast-message';
+    toast.setAttribute('role', 'status');
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.classList.add('toast-message--visible'), 10);
+    setTimeout(() => {
+      toast.classList.remove('toast-message--visible');
+      setTimeout(() => toast.remove(), 300);
+    }, 1800);
+  };
+
+  cartForms.forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (!button || button.disabled) return;
+
+      const originalText = button.textContent;
+      button.disabled = true;
       button.classList.add('button-clicked');
-      const itemName = button.closest('.menu-card').querySelector('.menu-card__title').textContent;
-      const toast = document.createElement('div');
-      toast.className = 'toast-message';
-      toast.textContent = `${itemName} added to cart.`;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.classList.add('toast-message--visible'), 10);
-      setTimeout(() => {
-        toast.classList.remove('toast-message--visible');
-        setTimeout(() => toast.remove(), 300);
-      }, 1800);
-      setTimeout(() => button.classList.remove('button-clicked'), 500);
+
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          credentials: 'same-origin',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+          },
+        });
+
+        if (response.redirected) {
+          window.location.assign(response.url);
+          return;
+        }
+
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Could not add this item to your cart.');
+        }
+
+        document.querySelectorAll('[data-cart-count]').forEach((count) => {
+          count.textContent = result.cart_quantity;
+        });
+        showToast(result.message);
+      } catch (error) {
+        showToast(error.message || 'Could not add this item to your cart. Please try again.');
+      } finally {
+        button.disabled = false;
+        button.classList.remove('button-clicked');
+        button.textContent = originalText;
+      }
     });
   });
 

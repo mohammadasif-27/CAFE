@@ -52,7 +52,7 @@
         {% if user.is_authenticated %}
 
           <a class="nav-link" href="{% url 'orders:cart' %}">
-            🛒 Cart ({{ cart_quantity }})
+            🛒 Cart (<span data-cart-count>{{ cart_quantity }}</span>)
           </a>
 
           <a class="nav-link" href="{% url 'accounts:profile' %}">
@@ -62,6 +62,9 @@
           <a class="nav-link" href="{% url 'orders:my_orders' %}">
             My Orders
           </a>
+          {% if user.profile.account_type == "customer" %}
+          <a class="nav-link" href="{% url 'menu:favorites' %}">Favorites</a>
+          {% endif %}
 
           <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
             {% csrf_token %}

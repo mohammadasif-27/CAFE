@@ -18,6 +18,14 @@
             <p>Total: ₹{{ order.total }}</p>
             <p>Status: {{ order.get_status_display }}</p>
             <p>Placed: {{ order.created_at|date:'M d, Y' }}</p>
+            <div class="order-card__items">
+              <strong>Items</strong>
+              <ul>
+                {% for item in order.items.all %}
+                  <li>{{ item.food.name }} × {{ item.quantity }} — ₹{{ item.subtotal }}</li>
+                {% endfor %}
+              </ul>
+            </div>
             <a class="btn btn-primary" href="{% url 'orders:order_success' order.order_number %}">View Order</a>
           </article>
         {% endfor %}

@@ -15,6 +15,7 @@ PAGE_NAMES = {
     'orders:my_orders': 'Orders',
     'orders:order_success': 'Orders',
     'menu:food_detail': 'Food Details',
+    'menu:favorites': 'Favorites',
 }
 
 

@@ -139,10 +139,16 @@
                         </td>
                         <td data-label="Total">₹{{ order.total }}</td>
                         <td data-label="Action">
-                            {% if order.status == 'pending' %}
-                            <form method="post" action="{% url 'complete_order' order.id %}">
+                            {% if order.available_statuses %}
+                            <form method="post" action="{% url 'update_order_status' order.id %}">
                                 {% csrf_token %}
-                                <button type="submit">Mark completed</button>
+                                <label class="sr-only" for="order-status-{{ order.id }}">Update order status</label>
+                                <select id="order-status-{{ order.id }}" name="status" required>
+                                    {% for value, label in order.available_statuses %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit">Update status</button>
                             </form>
                             {% endif %}
                         </td>
@@ -151,6 +157,42 @@
                     <tr>
                         <td class="owner-dashboard__empty" colspan="6">No orders have been placed yet.</td>
                     </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="owner-dashboard__panel" id="food-reviews">
+        <div class="owner-dashboard__panel-heading">
+            <div>
+                <h2>Food Reviews Awaiting Approval</h2>
+                <p>Only reviews linked to a customer order appear here.</p>
+            </div>
+        </div>
+        <div class="owner-dashboard__table-wrap">
+            <table class="owner-dashboard__table">
+                <thead>
+                    <tr><th scope="col">Food</th><th scope="col">Customer</th><th scope="col">Order</th><th scope="col">Rating</th><th scope="col">Review</th><th scope="col">Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for review in pending_reviews %}
+                    <tr>
+                        <td>{{ review.food.name }}</td>
+                        <td>{{ review.user.username }}</td>
+                        <td>{{ review.order.order_number }}</td>
+                        <td>{{ review.rating }}/5</td>
+                        <td>{{ review.message }}</td>
+                        <td>
+                            <form method="post" action="{% url 'moderate_review' review.id %}">
+                                {% csrf_token %}
+                                <button type="submit" name="action" value="approve">Approve</button>
+                                <button type="submit" name="action" value="hide">Keep hidden</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td class="owner-dashboard__empty" colspan="6">No food reviews awaiting approval.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
