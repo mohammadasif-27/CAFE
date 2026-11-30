@@ -12,6 +12,16 @@
 </head>
 
 <body>
+  <script>
+    try {
+      document.body.classList.toggle(
+        'dark-mode',
+        localStorage.getItem('cafehub-theme') === 'dark'
+      );
+    } catch (error) {
+      // Keep the default light theme when browser storage is unavailable.
+    }
+  </script>
 
   <div class="page-shell">
 
@@ -572,19 +582,28 @@ if (navToggle && navMenu) {
 }
 </script>
 <script>
-const themeBtn = document.getElementById("themeToggle");
+const themeButtons = document.querySelectorAll("#themeToggle");
 
-if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-        document.body.classList.toggle("dark-mode");
-
-        if (document.body.classList.contains("dark-mode")) {
-            themeBtn.innerHTML = "☀️ Light";
-        } else {
-            themeBtn.innerHTML = "🌙 Dark";
-        }
+function updateThemeButtons() {
+    const darkMode = document.body.classList.contains("dark-mode");
+    themeButtons.forEach(function (button) {
+        button.textContent = darkMode ? "☀️ Light" : "🌙 Dark";
+        button.setAttribute("aria-pressed", String(darkMode));
     });
 }
+
+updateThemeButtons();
+themeButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+        const darkMode = document.body.classList.toggle("dark-mode");
+        try {
+            localStorage.setItem("cafehub-theme", darkMode ? "dark" : "light");
+        } catch (error) {
+            // The selected theme remains active until this page is left.
+        }
+        updateThemeButtons();
+    });
+});
 </script>
 
 </body>

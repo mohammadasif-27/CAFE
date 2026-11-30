@@ -1,112 +1,116 @@
 {% extends 'base.html' %}
-{% block title %}Profile — CafeHub{% endblock %}
+{% block title %}My Profile — CafeHub{% endblock %}
 
 {% block content %}
-<section class="section profile-section animate-on-scroll" style="padding:4rem 2rem;">
-  <div class="section-heading">
-    <p class="section-small">My Profile</p>
-    <h2>Manage your CafeHub account</h2>
-    <p class="profile-meta">Secure, simple, and tailored for your coffee moments.</p>
-  </div>
+<section class="profile-section">
+  <div class="profile-shell">
+    <header class="profile-page-heading">
+      <p class="profile-eyebrow">YOUR CAFEHUB ACCOUNT</p>
+      <h1>My Profile</h1>
+      <p>Manage your personal details and keep up with your CafeHub orders.</p>
+    </header>
 
-  <div class="profile-card">
-    <div class="profile-grid">
-      <div>
-        <!-- <div class="profile-avatar">
-          {% if user.first_name %}
-            {{ user.first_name|slice:":1"|upper }}
-          {% elif user.username %}
-            {{ user.username|slice:":1"|upper }}
-          {% else %}
-            C
-          {% endif %}
-        </div> -->
-        <div class="profile-header">
-          <h1>Welcome, {% if user.first_name %}{{ user.first_name }}{% else %}{{ user.username }}{% endif %}</h1>
-          <p class="profile-meta">Member since {{ user.date_joined|date:'F Y' }}</p>
+    <div class="profile-hero">
+      <div class="profile-identity">
+        <div class="profile-avatar" aria-hidden="true">
+          {{ user.first_name|default:user.username|slice:":1"|upper }}
         </div>
-        <div class="profile-actions">
-          <a class="btn btn-primary" href="{% url 'accounts:edit_profile' %}">Edit Profile</a>
-          <a class="btn btn-secondary" href="{% url 'orders:my_orders' %}">My Orders</a>
-          <a class="btn btn-secondary" href="{% url 'orders:cart' %}">View Cart</a>
-          <form method="post" action="{% url 'accounts:logout' %}">
-            {% csrf_token %}
-            <button class="btn btn-secondary" type="submit">Logout</button>
-          </form>
+        <div class="profile-welcome">
+          <p class="profile-eyebrow">MEMBER SINCE {{ user.date_joined|date:'F Y'|upper }}</p>
+          <h2>Welcome back, {% if user.first_name %}{{ user.first_name }}{% else %}{{ user.username }}{% endif %}</h2>
+          <p>Your CafeHub profile and order activity, all in one place.</p>
         </div>
       </div>
-
-      <div class="profile-details">
-        <div class="detail-row">
-          <strong>Full Name</strong>
-          <span>{% if user.first_name or user.last_name %}{{ user.first_name }} {{ user.last_name }}{% else %}Not provided{% endif %}</span>
-        </div>
-        <div class="detail-row">
-          <strong>Username</strong>
-          <span>{% if user.username %}{{ user.username }}{% else %}Not provided{% endif %}</span>
-        </div>
-        <div class="detail-row">
-          <strong>Email</strong>
-          <span>{% if user.email %}{{ user.email }}{% else %}Not provided{% endif %}</span>
-        </div>
-        <div class="detail-row">
-          <strong>Phone</strong>
-          <span>Not provided</span>
-        </div>
-      </div>
+      <a class="profile-edit-button" href="{% url 'accounts:edit_profile' %}">Edit Profile</a>
     </div>
 
-    <div class="profile-stats">
-      <p class="section-small">Account activity</p>
-      <div class="stats-grid">
-        <article class="stat-card animate-on-scroll">
-          <h3>{{ orders_count|default:'0' }}</h3>
+    <div class="profile-stats" aria-label="Order statistics">
+      <article class="profile-stat-card">
+        <span class="profile-stat-icon" aria-hidden="true">▤</span>
+        <div>
           <p>Total Orders</p>
-        </article>
-        <article class="stat-card animate-on-scroll">
-          <h3>{{ completed_orders|default:'0' }}</h3>
+          <strong>{{ orders_count|default:'0' }}</strong>
+        </div>
+      </article>
+      <article class="profile-stat-card">
+        <span class="profile-stat-icon profile-stat-icon--complete" aria-hidden="true">✓</span>
+        <div>
           <p>Completed Orders</p>
-        </article>
-        <article class="stat-card animate-on-scroll">
-          <h3>{{ pending_orders|default:'0' }}</h3>
+          <strong>{{ completed_orders|default:'0' }}</strong>
+        </div>
+      </article>
+      <article class="profile-stat-card">
+        <span class="profile-stat-icon profile-stat-icon--pending" aria-hidden="true">◷</span>
+        <div>
           <p>Pending Orders</p>
-        </article>
-      </div>
+          <strong>{{ pending_orders|default:'0' }}</strong>
+        </div>
+      </article>
     </div>
 
-    <div class="recent-orders animate-on-scroll">
-      <div class="section-heading" style="margin-bottom:1rem;">
-        <p class="section-small">Recent Orders</p>
-        <h2>Your latest orders</h2>
-      </div>
-      {% if recent_orders %}
-        <div class="table-responsive">
-          <table class="order-table">
-            <thead>
-              <tr>
-                <th>Order Number</th>
-                <th>Date</th>
-                <th>Total</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for order in recent_orders %}
-                <tr class="profile">
-                  <td>{{ order.order_number }}</td>
-                  <td>{{ order.created_at|date:'d M Y' }}</td>
-                  <td>₹{{ order.total }}</td>
-                  <td><span class="status-pill">{{ order.get_status_display }}</span></td>
-                  <td><a class="btn btn-secondary" href="{% url 'orders:order_success' order.order_number %}">View</a></td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+    <div class="profile-content-grid">
+      <section class="profile-panel" aria-labelledby="profile-details-heading">
+        <div class="profile-panel-heading">
+          <p class="profile-eyebrow">ACCOUNT</p>
+          <h2 id="profile-details-heading">Personal details</h2>
         </div>
-      {% else %}
-        <p class="profile-meta">No recent orders yet. Start browsing the menu and enjoy your first CafeHub experience.</p>
-      {% endif %}
+        <dl class="profile-details">
+          <div class="profile-detail-row">
+            <dt>Full name</dt>
+            <dd>{% if user.first_name or user.last_name %}{{ user.first_name }} {{ user.last_name }}{% else %}Not provided{% endif %}</dd>
+          </div>
+          <div class="profile-detail-row">
+            <dt>Username</dt>
+            <dd>{{ user.username }}</dd>
+          </div>
+          <div class="profile-detail-row">
+            <dt>Email address</dt>
+            <dd>{{ user.email|default:'Not provided' }}</dd>
+          </div>
+          <div class="profile-detail-row">
+            <dt>Member since</dt>
+            <dd>{{ user.date_joined|date:'F j, Y' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="profile-panel profile-recent-orders" aria-labelledby="recent-orders-heading">
+        <div class="profile-panel-heading">
+          <p class="profile-eyebrow">YOUR ACTIVITY</p>
+          <h2 id="recent-orders-heading">Recent orders</h2>
+        </div>
+        {% if recent_orders %}
+          <div class="profile-orders-scroll">
+            <table class="profile-orders-table">
+              <thead>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" aria-label="Order details"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for order in recent_orders %}
+                  <tr>
+                    <td>{{ order.order_number }}</td>
+                    <td>{{ order.created_at|date:'d M Y' }}</td>
+                    <td>₹{{ order.total }}</td>
+                    <td><span class="profile-status">{{ order.get_status_display }}</span></td>
+                    <td><a class="profile-order-link" href="{% url 'orders:order_success' order.order_number %}">View</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="profile-empty-orders">
+            <span aria-hidden="true">☕</span>
+            <p>No orders yet. Your order history will appear here.</p>
+          </div>
+        {% endif %}
+      </section>
     </div>
   </div>
 </section>

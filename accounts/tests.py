@@ -162,6 +162,9 @@ class AccountLoginTests(TestCase):
         self.assertEqual(response.context["completed_orders"], 1)
         self.assertEqual(response.context["pending_orders"], 1)
         self.assertEqual(len(response.context["recent_orders"]), 2)
+        self.assertContains(response, "Personal details")
+        self.assertContains(response, "Recent orders")
+        self.assertContains(response, "Edit Profile")
 
     def test_logout_requires_post(self):
         self.client.force_login(self.user)
